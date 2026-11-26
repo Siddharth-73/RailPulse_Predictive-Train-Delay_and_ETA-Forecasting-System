@@ -58,9 +58,18 @@ def issue_account_token(user, purpose):
         f"This link expires in {max(lifetime // 60, 1)} minutes. "
         "If you did not request this, you can ignore this email.\n"
     )
-    sent = send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
-    if sent != 1:
-        raise RuntimeError("The account email could not be sent.")
+    try:
+        sent = send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=False)
+        if sent != 1:
+            raise RuntimeError("The account email could not be sent.")
+        return {"delivered": True, "dev_link": link if settings.DEBUG else None}
+    except Exception as exc:
+        if settings.DEBUG:
+            # In local dev (e.g. Resend onboarding@resend.dev restricting recipients),
+            # log the verification/reset link so signup & password reset stay testable.
+            print(f"\n[रेलPulse DEV EMAIL FALLBACK] To: {user.email}\nSubject: {subject}\nLink: {link}\nReason: {exc}\n")
+            return {"delivered": False, "dev_link": link}
+        raise RuntimeError("The account email could not be sent.") from exc
 
 
 def consume_account_token(raw_token, purpose):

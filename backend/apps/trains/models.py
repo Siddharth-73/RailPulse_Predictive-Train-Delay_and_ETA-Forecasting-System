@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
@@ -123,3 +124,30 @@ class ScheduleStop(models.Model):
 
     def __str__(self):
         return f"{self.schedule.train.train_number} · {self.route_station.station.code}"
+
+
+class RecentSearch(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="recent_searches",
+    )
+    query = models.CharField(max_length=100)
+    train = models.ForeignKey(
+        Train,
+        on_delete=models.SET_NULL,
+        related_name="recent_searches",
+        null=True,
+        blank=True,
+    )
+    train_number = models.CharField(max_length=10, blank=True)
+    searched_at = models.DateTimeField(auto_now=True, db_index=True)
+
+    class Meta:
+        ordering = ("-searched_at",)
+        indexes = [
+            models.Index(fields=("user", "-searched_at"), name="recent_search_user_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.user_id}: {self.query}"

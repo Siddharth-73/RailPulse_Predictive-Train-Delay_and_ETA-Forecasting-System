@@ -4,7 +4,16 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
-from apps.trains.models import TrainSchedule
+from apps.predictions.models import ETAPrediction
+from apps.predictions.services import (
+    ModelUnavailableError,
+    build_delay_recovery,
+    predict_next_station_delay,
+    record_eta_prediction,
+)
+from apps.trains.models import Train, TrainSchedule
+from apps.trains.services import seed_trains_from_parquet
+from apps.trains.station_coords import STATION_COORDS
 
 from .models import SimulationEvent, SimulationObservation, SimulationSession, SimulationState
 
@@ -86,6 +95,8 @@ def build_schedule_snapshot(schedule):
                 "arrival_day_offset": schedule_stop.arrival_day_offset,
                 "departure_day_offset": schedule_stop.departure_day_offset,
                 "is_stop": schedule_stop.is_stop,
+                "latitude": float(station.latitude) if station.latitude is not None else None,
+                "longitude": float(station.longitude) if station.longitude is not None else None,
             }
         )
 
@@ -95,7 +106,11 @@ def build_schedule_snapshot(schedule):
     start_clock = timezone.make_aware(start_clock, timezone.get_current_timezone())
 
     return {
-        "train": {"number": schedule.train.train_number, "name": schedule.train.name},
+        "train": {
+            "number": schedule.train.train_number,
+            "name": schedule.train.name,
+            "category": schedule.train.category or "UNKNOWN",
+        },
         "route": {
             "name": schedule.route.name,
             "origin_code": schedule.route.origin.code,
@@ -147,7 +162,68 @@ def _record_observation(session, state, stop_index):
             },
             occurred_at=state.simulation_time,
         )
+    if created:
+        _record_simulation_prediction(session, state, stop_index)
     return observation
+
+
+def _derive_simulation_prediction(session, state, from_index, current_delay_min):
+    stops = session.schedule_snapshot["stops"]
+    if from_index + 1 >= len(stops):
+        return {"available": False, "reason": "journey_complete"}
+    current_stop = stops[from_index]
+    next_stop = stops[from_index + 1]
+    segment_minutes = (next_stop["target_elapsed_seconds"] - current_stop["target_elapsed_seconds"]) / 60.0
+    if not 0 < segment_minutes <= 24 * 60:
+        return {"available": False, "reason": "invalid_segment_duration"}
+    scheduled_arrival = state.simulation_start_time + timedelta(seconds=next_stop["target_elapsed_seconds"])
+    features = {
+        "train_category": session.schedule_snapshot["train"].get("category") or "UNKNOWN",
+        "current_departure_delay_min": float(current_delay_min),
+        "scheduled_segment_minutes": segment_minutes,
+        "next_scheduled_hour": scheduled_arrival.hour,
+        "day_of_week": state.simulation_start_time.weekday(),
+    }
+    try:
+        pred = predict_next_station_delay(features)
+    except ModelUnavailableError:
+        return {"available": False, "reason": "eta_model_unavailable"}
+    predicted_arrival = scheduled_arrival + timedelta(minutes=pred["predicted_arrival_delay_min"])
+    ci = pred.get("confidence_interval")
+    eta_range = None
+    if ci:
+        eta_range = {
+            "earliest": (scheduled_arrival + timedelta(minutes=ci["lower_delay_min"])).isoformat(),
+            "latest": (scheduled_arrival + timedelta(minutes=ci["upper_delay_min"])).isoformat(),
+        }
+    return {
+        "available": True,
+        **pred,
+        "next_station_code": next_stop["station_code"],
+        "next_station_name": next_stop["station_name"],
+        "scheduled_arrival_time": scheduled_arrival.isoformat(),
+        "predicted_arrival_time": predicted_arrival.isoformat(),
+        "eta_range": eta_range,
+        "_input_features": features,
+    }
+
+
+def _record_simulation_prediction(session, state, stop_index):
+    pred = _derive_simulation_prediction(session, state, stop_index, state.current_delay_minutes)
+    if not pred.get("available"):
+        return
+    features = pred.pop("_input_features", {})
+    record_eta_prediction(
+        train=session.schedule.train,
+        train_number=session.schedule_snapshot["train"]["number"],
+        station_code=pred["next_station_code"],
+        station_name=pred["next_station_name"],
+        source=ETAPrediction.Source.SIMULATION,
+        prediction=pred,
+        input_features=features,
+        predicted_arrival_time=datetime.fromisoformat(pred["predicted_arrival_time"]),
+        simulation_session=session,
+    )
 
 
 @transaction.atomic
@@ -341,12 +417,19 @@ def apply_simulation_action(session, action, data=None):
         if not 1 <= duration <= 180:
             raise ValueError("Halt duration must be between 1 and 180 minutes.")
         was_halted = state.is_halted
+        prev_remaining_min = int(round(state.halt_remaining_seconds / 60)) if was_halted else 0
         state.is_halted = True
         state.halt_remaining_seconds = duration * 60
+        delta_delay = duration - prev_remaining_min
+        state.current_delay_minutes = min(360, max(0, state.current_delay_minutes + delta_delay))
         _record_event(
             session,
             SimulationEvent.EventType.HALT_STARTED,
-            {"duration_minutes": duration, "updated_existing_halt": was_halted},
+            {
+                "duration_minutes": duration,
+                "updated_existing_halt": was_halted,
+                "current_delay_minutes": state.current_delay_minutes,
+            },
             occurred_at=state.simulation_time,
         )
     elif action == "end_halt":
@@ -409,6 +492,84 @@ def simulation_payload(session):
             remaining_clock_seconds += state.halt_remaining_seconds
         next_arrival_eta = (state.simulation_time + timedelta(seconds=remaining_clock_seconds)).isoformat()
 
+    prediction = _derive_simulation_prediction(session, state, current_index, state.current_delay_minutes)
+    if isinstance(prediction, dict):
+        prediction.pop("_input_features", None)
+    delay_recovery = None
+    if prediction.get("available"):
+        delay_recovery = build_delay_recovery(
+            state.current_delay_minutes,
+            prediction["predicted_arrival_delay_min"],
+        )
+
+    obs_by_stop = {
+        obs.schedule_stop_id: obs
+        for obs in session.observations.all()
+        if obs.schedule_stop_id is not None
+    }
+    delay_propagation = []
+    running_delay = float(state.current_delay_minutes)
+    upcoming_steps = 0
+    for index, stop in enumerate(stops):
+        sched_arr = state.simulation_start_time + timedelta(seconds=stop["target_elapsed_seconds"])
+        obs = obs_by_stop.get(stop["schedule_stop_id"])
+        coords = STATION_COORDS.get((stop["station_code"] or "").strip().upper())
+        lat = stop.get("latitude") if stop.get("latitude") is not None else (coords[0] if coords else None)
+        lng = stop.get("longitude") if stop.get("longitude") is not None else (coords[1] if coords else None)
+        if index <= current_index:
+            status = "CURRENT" if index == current_index else "PASSED"
+            actual_val = float(obs.delay_minutes) if obs else (float(state.current_delay_minutes) if index == current_index else None)
+            delay_propagation.append(
+                {
+                    "sequence": stop["sequence"],
+                    "station_code": stop["station_code"],
+                    "station_name": stop["station_name"],
+                    "status": status,
+                    "is_halt": bool(stop.get("is_stop", True)),
+                    "actual_delay_min": actual_val,
+                    "predicted_delay_min": None,
+                    "lower_delay_min": None,
+                    "upper_delay_min": None,
+                    "scheduled_arrival": sched_arr.isoformat(),
+                    "predicted_arrival": None,
+                    "latitude": lat,
+                    "longitude": lng,
+                }
+            )
+            continue
+
+        upcoming_steps += 1
+        pred_delay = None
+        lower_delay = None
+        upper_delay = None
+        pred_arr_iso = None
+        if upcoming_steps <= 15:
+            step_pred = _derive_simulation_prediction(session, state, index - 1, running_delay)
+            if step_pred.get("available"):
+                pred_delay = step_pred["predicted_arrival_delay_min"]
+                ci = step_pred.get("confidence_interval") or {}
+                lower_delay = ci.get("lower_delay_min")
+                upper_delay = ci.get("upper_delay_min")
+                pred_arr_iso = step_pred.get("predicted_arrival_time")
+                running_delay = pred_delay
+        delay_propagation.append(
+            {
+                "sequence": stop["sequence"],
+                "station_code": stop["station_code"],
+                "station_name": stop["station_name"],
+                "status": "UPCOMING",
+                "is_halt": bool(stop.get("is_stop", True)),
+                "actual_delay_min": None,
+                "predicted_delay_min": pred_delay,
+                "lower_delay_min": lower_delay,
+                "upper_delay_min": upper_delay,
+                "scheduled_arrival": sched_arr.isoformat(),
+                "predicted_arrival": pred_arr_iso,
+                "latitude": lat,
+                "longitude": lng,
+            }
+        )
+
     return {
         "id": str(session.id),
         "status": session.status,
@@ -424,6 +585,9 @@ def simulation_payload(session):
         "current_station": current_stop,
         "next_station": next_stop,
         "next_arrival_eta": next_arrival_eta,
+        "prediction": prediction,
+        "delay_recovery": delay_recovery,
+        "delay_propagation": delay_propagation,
         "stations": [
             {
                 **stop,
@@ -449,6 +613,11 @@ def simulation_payload(session):
 
 
 def simulation_options():
+    if Train.objects.count() == 0:
+        try:
+            seed_trains_from_parquet(limit=50)
+        except FileNotFoundError:
+            pass
     schedules = (
         TrainSchedule.objects.filter(is_active=True, train__is_active=True, route__is_active=True)
         .select_related("train", "route", "route__origin", "route__destination")

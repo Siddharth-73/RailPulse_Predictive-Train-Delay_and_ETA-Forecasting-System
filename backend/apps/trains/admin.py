@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Route, RouteStation, ScheduleStop, Station, Train, TrainSchedule
+from .models import RecentSearch, Route, RouteStation, ScheduleStop, Station, Train, TrainSchedule
 
 
 class RouteStationInline(admin.TabularInline):
@@ -52,3 +52,11 @@ class TrainScheduleAdmin(admin.ModelAdmin):
     search_fields = ("train__train_number", "train__name", "route__name")
     autocomplete_fields = ("train", "route")
     inlines = (ScheduleStopInline,)
+
+
+@admin.register(RecentSearch)
+class RecentSearchAdmin(admin.ModelAdmin):
+    list_display = ("user", "query", "train_number", "searched_at")
+    list_filter = ("searched_at",)
+    search_fields = ("user__email", "query", "train_number")
+    readonly_fields = ("searched_at",)

@@ -69,3 +69,24 @@ class APIRequestLog(models.Model):
 
     def __str__(self):
         return f"{self.endpoint} · {self.result} · {self.requested_at:%Y-%m-%d %H:%M}"
+
+
+class ActiveTrackingSession(models.Model):
+    """Tracks trains currently open in a user's browser for search-triggered refresh."""
+
+    train_number = models.CharField(max_length=20)
+    journey_date = models.DateField(null=True, blank=True)
+    last_viewed_at = models.DateTimeField(auto_now=True, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ("-last_viewed_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("train_number", "journey_date"),
+                name="unique_active_tracking_train_date",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.train_number} ({'active' if self.is_active else 'idle'})"

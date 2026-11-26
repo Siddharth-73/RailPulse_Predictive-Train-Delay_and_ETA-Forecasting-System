@@ -4,7 +4,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.urls import include, path
 
-from apps.trains.views import TrainSearchView
+from apps.trains.views import RecentSearchView, TrainSearchView
 from apps.simulation.views import (
     SimulationActionView,
     SimulationDetailView,
@@ -45,8 +45,11 @@ def health(request):
 urlpatterns = [
     path("admin/", railpulse_admin_site.urls),
     path("api/health/", health, name="health"),
+    path("api/auth/", include("apps.accounts.urls")),
     path("api/trains/", TrainSearchView.as_view(), name="train-search"),
+    path("api/trains/recent/", RecentSearchView.as_view(), name="recent-searches"),
     path("api/tracking/", include("apps.tracking.urls")),
+    path("api/analytics/", include("apps.analytics.urls")),
     path(
         "api/predictions/next-station-delay/",
         NextStationDelayPredictionView.as_view(),

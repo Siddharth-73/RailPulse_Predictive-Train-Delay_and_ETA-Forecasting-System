@@ -4,6 +4,13 @@ from pathlib import Path
 import dj_database_url
 from dotenv import load_dotenv
 
+try:
+    import certifi
+
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+except ImportError:
+    pass
+
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BASE_DIR.parent
@@ -43,10 +50,12 @@ INSTALLED_APPS = [
     "apps.simulation.apps.SimulationConfig",
     "apps.predictions.apps.PredictionsConfig",
     "apps.tracking.apps.TrackingConfig",
+    "apps.analytics.apps.AnalyticsConfig",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -92,10 +101,10 @@ PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", "3600"))
 
 REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
-        "registration": "5/hour",
-        "login": "10/minute",
-        "verification": "10/hour",
-        "password_reset": "5/hour",
+        "registration": "60/hour" if DEBUG else "10/hour",
+        "login": "60/minute" if DEBUG else "15/minute",
+        "verification": "60/hour" if DEBUG else "15/hour",
+        "password_reset": "60/hour" if DEBUG else "10/hour",
     },
 }
 
@@ -137,6 +146,23 @@ CACHES = {
     }
 }
 
+CELERY_BROKER_URL = REDIS_URL
+CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = "Asia/Kolkata"
+CELERY_BEAT_SCHEDULE = {
+    "refresh-active-tracked-trains": {
+        "task": "apps.tracking.tasks.refresh_active_tracked_trains",
+        "schedule": 180.0,
+    },
+    "cleanup-expired-tokens-and-sessions": {
+        "task": "apps.tracking.tasks.cleanup_expired_tokens_and_sessions",
+        "schedule": 3600.0,
+    },
+}
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
@@ -150,4 +176,5 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

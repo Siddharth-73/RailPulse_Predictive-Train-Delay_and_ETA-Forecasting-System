@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import APIRequestLog, LiveTrainObservation
+from .models import APIRequestLog, ActiveTrackingSession, LiveTrainObservation
 
 
 @admin.register(LiveTrainObservation)
@@ -39,3 +39,10 @@ class APIRequestLogAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(ActiveTrackingSession)
+class ActiveTrackingSessionAdmin(admin.ModelAdmin):
+    list_display = ("train_number", "journey_date", "is_active", "last_viewed_at")
+    list_filter = ("is_active", "journey_date")
+    search_fields = ("train_number",)

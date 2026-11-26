@@ -98,4 +98,8 @@ Copy `.env.example` to `.env` and fill in credentials locally. Settings load tha
 
 ## Roadmap
 
-See the phased plan in the project conversation. We are building one phase at a time; the current repository contains the development foundation and railway reference models.
+Phases 1–12 are now implemented:
+- **Phase 8 (Prediction insights & charts)**: Split conformal prediction intervals (`ml/src/train_model.py`), station-wise delay propagation chart (`Recharts`), and Leaflet + OpenStreetMap station route map.
+- **Phase 9 (Accounts & recent searches)**: Optional user registration with email verification (`AccountActionToken`), password reset, session login/logout, backend `IsConfiguredAdmin` enforcement, and per-user `RecentSearch` history (latest 3).
+- **Phase 11 (Celery & admin analytics)**: Celery worker + Beat (`config/celery.py`), active-viewer heartbeat (`ActiveTrackingSession`) for search-triggered refreshes, periodic cleanup, and `/admin-dashboard` (`apps/analytics`).
+- **Phase 12 (Deployment)**: `backend/Dockerfile`, `frontend/Dockerfile`, `deployment/nginx/default.conf`, and full-stack `docker-compose.yml` (Redis, Gunicorn, Celery worker, Celery beat, Nginx).
