@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, MailCheck } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { resendVerification, verifyEmailToken } from '../../services/api.js'
 
 export default function VerifyEmailPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const token = searchParams.get('token') || ''
   const [status, setStatus] = useState(token ? 'verifying' : 'idle')
   const [message, setMessage] = useState('')
@@ -16,6 +17,10 @@ export default function VerifyEmailPage() {
     verifyEmailToken(token)
       .then((data) => {
         if (!cancelled) {
+          if (data.password_setup_token) {
+            navigate(`/password-reset?token=${encodeURIComponent(data.password_setup_token)}`, { replace: true })
+            return
+          }
           setStatus('success')
           setMessage(data.detail)
         }

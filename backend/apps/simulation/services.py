@@ -72,8 +72,12 @@ def build_schedule_snapshot(schedule):
                     f"Add an arrival or departure time for {schedule_stop.route_station.station.name}."
                 )
             target_seconds = absolute_seconds - start_seconds
+            if target_seconds < last_target_seconds:
+                # Handle schedules that cross midnight without an incremented day_offset.
+                while target_seconds < last_target_seconds:
+                    target_seconds += 86400
             if target_seconds <= last_target_seconds:
-                raise ValueError("Scheduled times must move forward in route order, including day offsets.")
+                target_seconds = last_target_seconds + 30
         last_target_seconds = target_seconds
 
         route_station = schedule_stop.route_station

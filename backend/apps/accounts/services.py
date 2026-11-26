@@ -24,19 +24,13 @@ def _token_digest(raw_token):
     ).hexdigest()
 
 
-def issue_account_token(user, purpose):
+def create_account_token_raw(user, purpose):
     now = timezone.now()
-    if purpose == AccountActionToken.Purpose.VERIFY_EMAIL:
-        lifetime = settings.EMAIL_VERIFICATION_TIMEOUT
-        page = "/verify-email"
-        subject = "Verify your रेलPulse email"
-        instruction = "Use this link to verify your email address and activate your account:"
-    else:
-        lifetime = settings.PASSWORD_RESET_TIMEOUT
-        page = "/password-reset"
-        subject = "Reset your रेलPulse password"
-        instruction = "Use this link to choose a new password:"
-
+    lifetime = (
+        settings.EMAIL_VERIFICATION_TIMEOUT
+        if purpose == AccountActionToken.Purpose.VERIFY_EMAIL
+        else settings.PASSWORD_RESET_TIMEOUT
+    )
     raw_token = secrets.token_urlsafe(32)
     with transaction.atomic():
         AccountActionToken.objects.filter(
@@ -50,6 +44,20 @@ def issue_account_token(user, purpose):
             token_hash=_token_digest(raw_token),
             expires_at=now + timedelta(seconds=lifetime),
         )
+    return raw_token, lifetime
+
+
+def issue_account_token(user, purpose):
+    if purpose == AccountActionToken.Purpose.VERIFY_EMAIL:
+        page = "/verify-email"
+        subject = "Verify your रेलPulse email"
+        instruction = "Use this link to verify your email address and activate your account:"
+    else:
+        page = "/password-reset"
+        subject = "Reset your रेलPulse password"
+        instruction = "Use this link to choose a new password:"
+
+    raw_token, lifetime = create_account_token_raw(user, purpose)
 
     query = urlencode({"token": raw_token})
     link = f"{settings.FRONTEND_BASE_URL.rstrip('/')}{page}?{query}"

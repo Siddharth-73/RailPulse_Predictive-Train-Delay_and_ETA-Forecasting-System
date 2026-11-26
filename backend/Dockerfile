@@ -12,6 +12,7 @@ RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 COPY backend /app/backend
 COPY ml/artifacts /app/ml/artifacts
+COPY ml/data/raw /app/ml/data/raw
 
 RUN python manage.py collectstatic --noinput
 

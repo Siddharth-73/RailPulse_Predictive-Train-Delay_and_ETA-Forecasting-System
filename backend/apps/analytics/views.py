@@ -129,7 +129,7 @@ class AdminAnalyticsSummaryView(APIView):
                         "category": t.category,
                         "is_active": t.is_active,
                     }
-                    for t in Train.objects.all().order_by("train_number")[:50]
+                    for t in Train.objects.all().order_by("train_number")
                 ],
                 "users": [
                     {

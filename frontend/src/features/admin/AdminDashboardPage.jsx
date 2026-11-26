@@ -18,6 +18,7 @@ export default function AdminDashboardPage() {
   const [actionMessage, setActionMessage] = useState('')
   const [actionError, setActionError] = useState('')
   const [importNumber, setImportNumber] = useState('')
+  const [trainFilter, setTrainFilter] = useState('')
   const [busy, setBusy] = useState(false)
 
   const loadSummary = useCallback(async () => {
@@ -239,14 +240,26 @@ export default function AdminDashboardPage() {
 
             <div className="grid gap-6 lg:grid-cols-2">
               <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="mb-3 flex items-center gap-2">
-                  <TrainFront aria-hidden="true" className="h-4 w-4 text-orange-600" />
-                  <h2 className="text-base font-bold text-[#071c49]">Trains ({summary.counts.trains} active)</h2>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <TrainFront aria-hidden="true" className="h-4 w-4 text-orange-600" />
+                    <h2 className="text-base font-bold text-[#071c49]">Trains ({summary.counts.trains} active)</h2>
+                  </div>
+                  <span className="text-xs text-slate-500">
+                    {summary.trains?.length ?? 0} total listed
+                  </span>
                 </div>
+                <input
+                  type="text"
+                  value={trainFilter}
+                  onChange={(e) => setTrainFilter(e.target.value)}
+                  placeholder="Filter trains by number, name, or category..."
+                  className="mb-3 h-9 w-full rounded-xl border border-slate-300 px-3 text-xs outline-none focus:border-orange-500"
+                />
                 {summary.trains?.length ? (
-                  <div className="max-h-72 overflow-x-auto overflow-y-auto">
+                  <div className="max-h-80 overflow-x-auto overflow-y-auto">
                     <table className="w-full text-left text-xs">
-                      <thead>
+                      <thead className="sticky top-0 bg-white">
                         <tr className="border-b border-slate-200 text-slate-500">
                           <th className="py-2 pr-2">Number</th>
                           <th className="py-2 pr-2">Name</th>
@@ -255,7 +268,17 @@ export default function AdminDashboardPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {summary.trains.map((t) => (
+                        {summary.trains
+                          .filter((t) => {
+                            const q = trainFilter.trim().toLowerCase()
+                            return (
+                              !q ||
+                              t.train_number.toLowerCase().includes(q) ||
+                              t.name.toLowerCase().includes(q) ||
+                              (t.category || '').toLowerCase().includes(q)
+                            )
+                          })
+                          .map((t) => (
                           <tr key={t.id}>
                             <td className="py-2 pr-2 font-mono font-semibold text-[#071c49]">{t.train_number}</td>
                             <td className="py-2 pr-2">{t.name}</td>

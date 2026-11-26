@@ -16,7 +16,12 @@ from .serializers import (
     RegistrationSerializer,
     user_payload,
 )
-from .services import InvalidAccountToken, consume_account_token, issue_account_token
+from .services import (
+    InvalidAccountToken,
+    consume_account_token,
+    create_account_token_raw,
+    issue_account_token,
+)
 
 
 class RegistrationThrottle(AnonRateThrottle):
@@ -103,10 +108,16 @@ class VerifyEmailView(APIView):
         if not user.is_active:
             user.is_active = True
         # The password submitted before mailbox ownership was proven is never
-        # trusted. The owner sets a password through the email reset flow.
+        # trusted. The owner sets a password immediately via a one-time setup token.
         user.set_unusable_password()
         user.save(update_fields=("is_active", "password"))
-        return Response({"detail": "Email verified. Request a password reset to set your password."})
+        setup_token, _ = create_account_token_raw(user, AccountActionToken.Purpose.PASSWORD_RESET)
+        return Response(
+            {
+                "detail": "Email verified. Choose your password to finish setting up your account.",
+                "password_setup_token": setup_token,
+            }
+        )
 
 
 class ResendVerificationView(APIView):
