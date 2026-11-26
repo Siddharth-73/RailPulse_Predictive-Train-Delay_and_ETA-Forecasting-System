@@ -44,6 +44,7 @@ function TrainCard({ train, initialLiveStatus = null }) {
     if (!liveStatus) return undefined
     const interval = window.setInterval(() => {
       sendTrackingHeartbeat(train.train_number).catch(() => {})
+      getLiveTrainStatus(train.train_number).then(setLiveStatus).catch(() => {})
     }, 60000)
     return () => {
       window.clearInterval(interval)
@@ -81,18 +82,18 @@ function TrainCard({ train, initialLiveStatus = null }) {
     }`
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700">
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-700 sm:h-11 sm:w-11">
             <TrainFront aria-hidden="true" className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <span className="rounded-md bg-[#071c49] px-2 py-0.5 font-mono text-xs font-bold text-white">
                 {train.train_number}
               </span>
-              <h2 className="text-lg font-bold text-[#071c49]">{train.name}</h2>
+              <h2 className="text-base font-bold text-[#071c49] sm:text-lg">{train.name}</h2>
             </div>
             {train.category && <p className="mt-1 text-xs font-medium text-slate-500">{train.category}</p>}
           </div>
@@ -102,7 +103,7 @@ function TrainCard({ train, initialLiveStatus = null }) {
           type="button"
           onClick={refreshLiveStatus}
           disabled={trackingState === 'loading'}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-wait disabled:opacity-60"
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
         >
           <RefreshCw aria-hidden="true" className={`h-4 w-4 ${trackingState === 'loading' ? 'animate-spin' : ''}`} />
           {trackingState === 'loading' ? 'Fetching…' : liveStatus ? 'Refresh live' : 'Track Live'}
@@ -190,7 +191,7 @@ function TrainCard({ train, initialLiveStatus = null }) {
             source="LIVE"
           />
 
-          <div className="mt-5 flex flex-wrap gap-2">
+          <div className="mt-5 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
             <button type="button" onClick={() => setActiveTab('timeline')} className={tabClass('timeline')}>
               Route Timeline
             </button>

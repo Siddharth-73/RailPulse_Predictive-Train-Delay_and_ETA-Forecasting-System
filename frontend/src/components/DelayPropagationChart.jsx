@@ -60,12 +60,12 @@ export default function DelayPropagationChart({ stations }) {
         <div>
           <h3 className="text-sm font-bold text-[#071c49]">Delay propagation across route</h3>
           <p className="text-xs text-slate-500">
-            Observed delays (solid green) vs. model-propagated predictions (dashed orange) with conformal range.
+            Observed delays (solid green) vs. model-propagated predictions (dashed orange). The conformal range applies to the next stop forecast only.
           </p>
         </div>
       </div>
 
-      <div className="mt-4 h-60 w-full">
+      <div className="mt-4 h-52 w-full sm:h-64">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

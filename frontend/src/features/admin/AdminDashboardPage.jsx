@@ -189,17 +189,17 @@ export default function AdminDashboardPage() {
                   Seed 50 trains (0 API calls)
                 </button>
               </div>
-              <form onSubmit={handleImportRailRadar} className="mt-4 flex flex-wrap gap-2">
+              <form onSubmit={handleImportRailRadar} className="mt-4 flex flex-col gap-2 sm:flex-row">
                 <input
                   value={importNumber}
                   onChange={(e) => setImportNumber(e.target.value)}
                   placeholder="Train number (e.g. 12951)"
-                  className="h-10 w-60 rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-orange-500"
+                  className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm outline-none focus:border-orange-500 sm:w-60"
                 />
                 <button
                   type="submit"
                   disabled={busy || !importNumber.trim()}
-                  className="h-10 rounded-xl bg-[#071c49] px-4 text-xs font-semibold text-white hover:bg-[#102e67] disabled:opacity-50"
+                  className="h-10 w-full rounded-xl bg-[#071c49] px-4 text-xs font-semibold text-white hover:bg-[#102e67] disabled:opacity-50 sm:w-auto"
                 >
                   Import from RailRadar (1 call)
                 </button>
@@ -244,7 +244,7 @@ export default function AdminDashboardPage() {
                   <h2 className="text-base font-bold text-[#071c49]">Trains ({summary.counts.trains} active)</h2>
                 </div>
                 {summary.trains?.length ? (
-                  <div className="max-h-72 overflow-y-auto">
+                  <div className="max-h-72 overflow-x-auto overflow-y-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 text-slate-500">
@@ -288,7 +288,7 @@ export default function AdminDashboardPage() {
                   <h2 className="text-base font-bold text-[#071c49]">Users ({summary.counts.users})</h2>
                 </div>
                 {summary.users?.length ? (
-                  <div className="max-h-72 overflow-y-auto">
+                  <div className="max-h-72 overflow-x-auto overflow-y-auto">
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 text-slate-500">

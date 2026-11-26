@@ -37,13 +37,13 @@ class AccountsAuthTests(TestCase):
         body = mail.outbox[0].body
         token = body.split("token=")[1].split()[0]
 
-        # Login before verification fails with 403
+        # Login before verification fails.
         login_before = self.client.post(
             "/api/auth/login/",
             {"email": "traveler@example.com", "password": "StrongPassword123!"},
             format="json",
         )
-        self.assertEqual(login_before.status_code, 403)
+        self.assertEqual(login_before.status_code, 400)
 
         # Verify email activates user
         verify = self.client.post("/api/auth/verify-email/", {"token": token}, format="json")
@@ -51,10 +51,27 @@ class AccountsAuthTests(TestCase):
         user.refresh_from_db()
         self.assertTrue(user.is_active)
 
-        # Login succeeds
+        # Verification activates the email, then the owner sets a password
+        # through the reset link.
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+        reset = self.client.post("/api/auth/password-reset/", {"email": "traveler@example.com"}, format="json")
+        self.assertEqual(reset.status_code, 200)
+        reset_token = mail.outbox[-1].body.split("token=")[1].split()[0]
+        confirm_reset = self.client.post(
+            "/api/auth/password-reset/confirm/",
+            {
+                "token": reset_token,
+                "password": "NewStrongPassword123!",
+                "password_confirmation": "NewStrongPassword123!",
+            },
+            format="json",
+        )
+        self.assertEqual(confirm_reset.status_code, 200)
+
         login_after = self.client.post(
             "/api/auth/login/",
-            {"email": "traveler@example.com", "password": "StrongPassword123!"},
+            {"email": "traveler@example.com", "password": "NewStrongPassword123!"},
             format="json",
         )
         self.assertEqual(login_after.status_code, 200)

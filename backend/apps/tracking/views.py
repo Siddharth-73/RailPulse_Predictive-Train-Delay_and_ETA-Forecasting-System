@@ -1,17 +1,19 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .throttles import RailRadarLookupThrottle, TrackingHeartbeatThrottle
 from .serializers import LiveTrackingQuerySerializer, validate_train_number
 from .services import (
     TrackingError,
     get_live_train_status,
-    stop_active_tracking,
     touch_active_tracking,
 )
 
 
 class LiveTrainStatusView(APIView):
     """Fetch live information on demand, using cache before RailRadar."""
+
+    throttle_classes = (RailRadarLookupThrottle,)
 
     def get(self, request, train_number):
         train_number = validate_train_number(train_number)
@@ -33,6 +35,8 @@ class LiveTrainStatusView(APIView):
 class LiveTrackingHeartbeatView(APIView):
     """Mark a train as actively viewed so background refresh stays enabled."""
 
+    throttle_classes = (TrackingHeartbeatThrottle,)
+
     def post(self, request, train_number):
         train_number = validate_train_number(train_number)
         query = LiveTrackingQuerySerializer(data=request.data)
@@ -48,5 +52,6 @@ class LiveTrackingStopView(APIView):
         train_number = validate_train_number(train_number)
         query = LiveTrackingQuerySerializer(data=request.data)
         query.is_valid(raise_exception=True)
-        stop_active_tracking(train_number, journey_date=query.validated_data.get("date"))
-        return Response({"status": "stopped", "train_number": train_number})
+        # Sessions are shared across viewers. Let the heartbeat lease expire so
+        # one browser cannot stop background refresh for all other viewers.
+        return Response({"status": "released", "train_number": train_number})

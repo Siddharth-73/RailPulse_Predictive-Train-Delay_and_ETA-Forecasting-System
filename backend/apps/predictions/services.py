@@ -102,7 +102,7 @@ def sync_model_version_from_bundle():
     except ModelUnavailableError:
         return None
     version_name = bundle["model_version"]
-    obj, _ = ModelVersion.objects.get_or_create(
+    obj, _ = ModelVersion.objects.update_or_create(
         version=version_name,
         defaults={
             "model_type": "RandomForestRegressor",
@@ -111,6 +111,7 @@ def sync_model_version_from_bundle():
             "is_active": True,
         },
     )
+    ModelVersion.objects.filter(is_active=True).exclude(pk=obj.pk).update(is_active=False)
     return obj
 
 

@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 try:
@@ -16,8 +17,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = BASE_DIR.parent
 load_dotenv(PROJECT_DIR / ".env")
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-development-only-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "true").lower() == "true"
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "local-development-only-change-me"
+    else:
+        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is false.")
+if not DEBUG and (
+    len(SECRET_KEY) < 50
+    or SECRET_KEY in {"local-development-only-change-me", "replace-this-with-a-long-random-value"}
+):
+    raise ImproperlyConfigured("Set a unique DJANGO_SECRET_KEY of at least 50 characters before starting in production.")
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -36,6 +47,10 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -105,6 +120,8 @@ REST_FRAMEWORK = {
         "login": "60/minute" if DEBUG else "15/minute",
         "verification": "60/hour" if DEBUG else "15/hour",
         "password_reset": "60/hour" if DEBUG else "10/hour",
+        "railradar_lookup": "10/hour" if DEBUG else "6/hour",
+        "tracking_heartbeat": "120/hour" if DEBUG else "60/hour",
     },
 }
 
@@ -129,7 +146,7 @@ RAILRADAR_BASE_URL = os.getenv("RAILRADAR_BASE_URL", "https://api.railradar.in")
 RAILRADAR_API_KEY = os.getenv("RAILRADAR_API_KEY", "")
 RAILRADAR_MONTHLY_QUOTA = int(os.getenv("RAILRADAR_MONTHLY_QUOTA", "100"))
 RAILRADAR_QUOTA_SAFETY_LIMIT = int(os.getenv("RAILRADAR_QUOTA_SAFETY_LIMIT", "80"))
-RAILRADAR_CACHE_SECONDS = int(os.getenv("RAILRADAR_CACHE_SECONDS", "120"))
+RAILRADAR_CACHE_SECONDS = int(os.getenv("RAILRADAR_CACHE_SECONDS", "540"))
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6380/0")
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:5173")
@@ -155,7 +172,7 @@ CELERY_TIMEZONE = "Asia/Kolkata"
 CELERY_BEAT_SCHEDULE = {
     "refresh-active-tracked-trains": {
         "task": "apps.tracking.tasks.refresh_active_tracked_trains",
-        "schedule": 180.0,
+        "schedule": 600.0,
     },
     "cleanup-expired-tokens-and-sessions": {
         "task": "apps.tracking.tasks.cleanup_expired_tokens_and_sessions",

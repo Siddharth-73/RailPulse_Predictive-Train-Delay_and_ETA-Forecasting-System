@@ -2,6 +2,17 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
+function popupContent(title, details = []) {
+  const root = document.createElement('div')
+  const heading = document.createElement('strong')
+  heading.textContent = title || ''
+  root.append(heading)
+  for (const detail of details) {
+    root.append(document.createElement('br'), document.createTextNode(detail || ''))
+  }
+  return root
+}
+
 export default function RouteMap({ stations, currentLocation }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -63,7 +74,7 @@ export default function RouteMap({ stations, currentLocation }) {
         fillOpacity: 0.85,
         weight: 2,
       })
-        .bindPopup(`<strong>${s.station_name || s.station_code}</strong> (${s.station_code})<br/>${delayText}`)
+        .bindPopup(popupContent(s.station_name || s.station_code, [`(${s.station_code || ''})`, delayText]))
         .addTo(map)
     })
 
@@ -75,9 +86,7 @@ export default function RouteMap({ stations, currentLocation }) {
         fillOpacity: 1,
         weight: 3,
       })
-        .bindPopup(
-          `<strong>Current train position</strong><br/>${currentLocation.station_name || 'In transit'}`,
-        )
+        .bindPopup(popupContent('Current train position', [currentLocation.station_name || 'In transit']))
         .addTo(map)
     }
 
@@ -109,7 +118,7 @@ export default function RouteMap({ stations, currentLocation }) {
           Dashed connectors link station coordinates and are not exact railway track geometry.
         </span>
       </div>
-      <div ref={containerRef} className="h-64 w-full overflow-hidden rounded-xl border border-slate-200" />
+      <div ref={containerRef} className="h-56 w-full overflow-hidden rounded-xl border border-slate-200 sm:h-72" />
     </section>
   )
 }

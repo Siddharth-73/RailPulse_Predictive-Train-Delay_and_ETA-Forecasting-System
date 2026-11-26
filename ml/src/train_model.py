@@ -38,6 +38,7 @@ def _conformal_quantile(residuals: np.ndarray, coverage: float) -> float:
 
 
 def train_and_save():
+    created_at = datetime.now(timezone.utc)
     data, files = load_daily_files(ROOT / "data" / "raw")
     examples, counts = build_training_examples(data)
     train_rows, test_rows, test_start = chronological_split(examples)
@@ -119,8 +120,8 @@ def train_and_save():
     }
     bundle = {
         "model": model,
-        "model_version": "next-station-delay-rf-2026-11-sample-v2",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "model_version": f"next-station-delay-rf-{created_at:%Y%m%dT%H%M%S%fZ}",
+        "created_at": created_at.isoformat(),
         "sklearn_version": sklearn.__version__,
         "feature_columns": FEATURE_COLUMNS,
         "target": TARGET,

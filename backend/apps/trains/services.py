@@ -26,6 +26,9 @@ def seed_trains_from_parquet(limit=50):
         df = df[df["status"] == "completed"]
 
     df = df.sort_values(["train_number", "start_date", "seq"], kind="stable")
+    weekday_samples = {}
+    for number, observations in df.dropna(subset=["start_date"]).groupby("train_number", sort=False):
+        weekday_samples[str(number).strip()[:10]] = set(observations["start_date"].dt.weekday.tolist())
 
     created_trains = 0
     skipped_trains = 0
@@ -116,7 +119,13 @@ def seed_trains_from_parquet(limit=50):
             schedule, _ = TrainSchedule.objects.get_or_create(
                 train=train,
                 route=route,
-                defaults={"is_active": True},
+                defaults={
+                    "is_active": True,
+                    "operating_days": "".join(
+                        "1" if weekday in weekday_samples.get(train_num, set()) else "0"
+                        for weekday in range(7)
+                    ),
+                },
             )
             if not route.route_stations.exists():
                 seen_stations = set()

@@ -27,7 +27,7 @@ function StationRow({ station, isFirst, isLast, isIntermediate = false }) {
         isCurrent ? 'bg-orange-50/90' : isIntermediate ? 'bg-slate-50/70' : ''
       }`}
     >
-      <div className="w-16 shrink-0 text-right font-mono text-[11px]">
+      <div className="w-14 shrink-0 text-right font-mono text-[11px] sm:w-16">
         <p className="text-slate-400">{formatClock(station.scheduled_arrival)}</p>
         {station.predicted_arrival ? (
           <p className="font-semibold text-orange-700">{formatClock(station.predicted_arrival)}</p>
@@ -137,7 +137,7 @@ export default function RouteTimeline({ stations }) {
   }
 
   return (
-    <div className="max-h-[460px] overflow-y-auto pr-1">
+    <div className="max-h-[380px] overflow-y-auto pr-1 sm:max-h-[460px]">
       <ol className="space-y-0">
         {sections.map((section, secIdx) => {
           const groupKey = `${section.station.sequence}-${section.station.station_code}`
@@ -156,7 +156,7 @@ export default function RouteTimeline({ stations }) {
               {section.intermediate.length > 0 && (
                 <>
                   <li className="relative flex items-center gap-3 px-2 py-1.5">
-                    <div className="w-16 shrink-0" />
+                    <div className="w-14 shrink-0 sm:w-16" />
                     <div className="relative flex w-7 shrink-0 justify-center">
                       <span
                         className={`h-6 w-0.5 ${

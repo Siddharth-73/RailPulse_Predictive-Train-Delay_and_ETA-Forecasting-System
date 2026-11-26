@@ -20,6 +20,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    volumes:
+      - ./ml/data/raw:/app/ml/data/raw:ro
     environment:
       REDIS_URL: redis://redis:6379/0
       ETA_MODEL_PATH: /app/ml/artifacts/next_station_delay.joblib
@@ -67,6 +69,9 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - ./deployment/certs:/etc/nginx/certs:ro
     depends_on:
       - backend
 

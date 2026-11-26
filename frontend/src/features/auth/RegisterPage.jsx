@@ -5,8 +5,6 @@ import { registerAccount } from '../../services/api.js'
 
 export default function RegisterPage() {
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [passwordConfirmation, setPasswordConfirmation] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -19,11 +17,7 @@ export default function RegisterPage() {
     setSuccess('')
     setDevLink('')
     try {
-      const data = await registerAccount({
-        email,
-        password,
-        password_confirmation: passwordConfirmation,
-      })
+      const data = await registerAccount({ email })
       setSuccess(data.detail)
       setDevLink(data.dev_link || '')
     } catch (err) {
@@ -49,7 +43,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-[#071c49]">Create account</h1>
-              <p className="text-xs text-slate-500">Email verification is required before signing in</p>
+              <p className="text-xs text-slate-500">Verify your email, then set a password securely</p>
             </div>
           </div>
 
@@ -84,34 +78,12 @@ export default function RegisterPage() {
                 className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm font-normal outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-100"
               />
             </label>
-            <label className="block text-sm font-semibold text-slate-700">
-              Password (min 8 characters)
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm font-normal outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-100"
-              />
-            </label>
-            <label className="block text-sm font-semibold text-slate-700">
-              Confirm password
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={passwordConfirmation}
-                onChange={(e) => setPasswordConfirmation(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-slate-300 px-3.5 text-sm font-normal outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-100"
-              />
-            </label>
             <button
               type="submit"
               disabled={busy}
               className="h-11 w-full rounded-xl bg-[#071c49] text-sm font-semibold text-white transition hover:bg-[#102e67] disabled:opacity-50"
             >
-              {busy ? 'Creating account…' : 'Register'}
+              {busy ? 'Sending verification…' : 'Continue with email'}
             </button>
           </form>
 

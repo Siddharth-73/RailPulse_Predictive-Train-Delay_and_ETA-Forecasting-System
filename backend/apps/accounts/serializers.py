@@ -13,15 +13,9 @@ class EmailSerializer(serializers.Serializer):
 
 
 class RegistrationSerializer(EmailSerializer):
-    password = serializers.CharField(write_only=True, trim_whitespace=False, min_length=8, max_length=128)
-    password_confirmation = serializers.CharField(write_only=True, trim_whitespace=False, max_length=128)
-
     def validate(self, attrs):
-        if attrs["password"] != attrs["password_confirmation"]:
-            raise serializers.ValidationError({"password_confirmation": "The passwords do not match."})
         if settings.ADMIN_EMAIL and attrs["email"] == settings.ADMIN_EMAIL:
             raise serializers.ValidationError({"email": "This address is reserved for the configured administrator."})
-        validate_password(attrs["password"], user=User(email=attrs["email"]))
         return attrs
 
 

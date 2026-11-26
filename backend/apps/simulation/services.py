@@ -547,9 +547,10 @@ def simulation_payload(session):
             step_pred = _derive_simulation_prediction(session, state, index - 1, running_delay)
             if step_pred.get("available"):
                 pred_delay = step_pred["predicted_arrival_delay_min"]
-                ci = step_pred.get("confidence_interval") or {}
-                lower_delay = ci.get("lower_delay_min")
-                upper_delay = ci.get("upper_delay_min")
+                if upcoming_steps == 1:
+                    ci = step_pred.get("confidence_interval") or {}
+                    lower_delay = ci.get("lower_delay_min")
+                    upper_delay = ci.get("upper_delay_min")
                 pred_arr_iso = step_pred.get("predicted_arrival_time")
                 running_delay = pred_delay
         delay_propagation.append(

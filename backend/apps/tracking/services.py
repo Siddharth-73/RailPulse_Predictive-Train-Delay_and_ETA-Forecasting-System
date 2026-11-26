@@ -205,7 +205,6 @@ def _number(value):
 def _derive_prediction(data):
     """Use the trained model when live data contains valid current & next-station schedule inputs."""
     location = data.get("currentLocation") or {}
-    next_halt = data.get("nextHalt") or {}
     route = data.get("route") or []
     train_info = data.get("train") or {}
     run_date = data.get("startDate")
@@ -237,18 +236,12 @@ def _derive_prediction(data):
     if current_delay is None:
         return {"available": False, "reason": "insufficient_live_departure_data"}
 
-    next_halt_seq = next_halt.get("sequence")
-    next_stop = None
-    if isinstance(next_halt_seq, int) and next_halt_seq > location_sequence:
-        next_stop = next(
-            (stop for stop in valid_route if stop["sequence"] == next_halt_seq and stop.get("scheduledArrival")),
-            None,
-        )
-    if next_stop is None:
-        next_stop = next(
-            (stop for stop in valid_route if stop["sequence"] > location_sequence and stop.get("scheduledArrival")),
-            None,
-        )
+    # The model predicts the immediately next route stop. Provider nextHalt
+    # may skip intermediate stations and would mismatch the trained target.
+    next_stop = next(
+        (stop for stop in valid_route if stop["sequence"] > location_sequence and stop.get("scheduledArrival")),
+        None,
+    )
     if next_stop is None:
         return {"available": False, "reason": "next_station_not_ahead"}
 
@@ -396,9 +389,6 @@ def _build_live_delay_propagation(data, prediction):
                         }
                     )
                     pred_delay = step_pred["predicted_arrival_delay_min"]
-                    ci = step_pred.get("confidence_interval") or {}
-                    lower_delay = ci.get("lower_delay_min")
-                    upper_delay = ci.get("upper_delay_min")
                     running_delay = pred_delay
                 except ModelUnavailableError:
                     pass
@@ -492,7 +482,6 @@ def _upsert_railway_records_from_railradar(train_number_value, data, journey_dat
             defaults={
                 "name": train_name,
                 "category": category,
-                "is_active": True,
             },
         )
 

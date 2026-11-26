@@ -1,5 +1,7 @@
 from django.contrib.auth import authenticate, login, logout
 from django.middleware.csrf import get_token
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
@@ -56,7 +58,6 @@ class RegisterView(APIView):
         serializer = RegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
-        password = serializer.validated_data["password"]
 
         existing = User.objects.filter(email=email).first()
         if existing:
@@ -65,11 +66,12 @@ class RegisterView(APIView):
                     {"detail": "An account with this email already exists."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            existing.set_password(password)
+            # Unverified addresses must not control credentials for this account.
+            existing.set_unusable_password()
             existing.save(update_fields=("password",))
             delivery = issue_account_token(existing, AccountActionToken.Purpose.VERIFY_EMAIL)
         else:
-            user = User.objects.create_user(email=email, password=password, is_active=False)
+            user = User.objects.create_user(email=email, password=None, is_active=False)
             delivery = issue_account_token(user, AccountActionToken.Purpose.VERIFY_EMAIL)
 
         payload = {"detail": "Registration received. Check your email for a verification link."}
@@ -100,8 +102,11 @@ class VerifyEmailView(APIView):
             )
         if not user.is_active:
             user.is_active = True
-            user.save(update_fields=("is_active",))
-        return Response({"detail": "Email verified. You can now log in."})
+        # The password submitted before mailbox ownership was proven is never
+        # trusted. The owner sets a password through the email reset flow.
+        user.set_unusable_password()
+        user.save(update_fields=("is_active", "password"))
+        return Response({"detail": "Email verified. Request a password reset to set your password."})
 
 
 class ResendVerificationView(APIView):
@@ -118,6 +123,7 @@ class ResendVerificationView(APIView):
         )
 
 
+@method_decorator(csrf_protect, name="dispatch")
 class LoginView(APIView):
     throttle_classes = (LoginThrottle,)
 

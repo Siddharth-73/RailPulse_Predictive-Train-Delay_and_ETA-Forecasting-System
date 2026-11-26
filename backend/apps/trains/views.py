@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.tracking.services import TrackingError, get_live_train_status
+from apps.tracking.throttles import RailRadarLookupThrottle
 
 from .models import RecentSearch, RouteStation, Train, TrainSchedule
 from .serializers import TrainSearchSerializer
@@ -15,6 +16,7 @@ class TrainSearchView(APIView):
     """Search active trains by train number, name, route, or station code."""
 
     page_limit = 20
+    throttle_classes = (RailRadarLookupThrottle,)
 
     def get(self, request):
         query = request.query_params.get("q", "").strip()

@@ -62,8 +62,8 @@ export default function VerifyEmailPage() {
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
               <p>{message}</p>
               {status === 'success' && (
-                <Link to="/login" className="mt-3 inline-block font-semibold text-[#071c49] underline">
-                  Proceed to sign in
+                <Link to="/password-reset" className="mt-3 inline-block font-semibold text-[#071c49] underline">
+                  Set your password
                 </Link>
               )}
             </div>
