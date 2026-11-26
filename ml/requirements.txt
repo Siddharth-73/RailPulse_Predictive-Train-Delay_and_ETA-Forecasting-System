@@ -1,0 +1,6 @@
+numpy>=2.2,<3.0
+pandas>=2.2,<4.0
+scikit-learn>=1.5,<2.0
+joblib>=1.4,<2.0
+pyarrow>=18,<25
+jupyterlab>=4,<5
