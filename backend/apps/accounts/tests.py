@@ -2,7 +2,7 @@ from django.core import mail
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from apps.accounts.models import AccountActionToken, User
+from apps.accounts.models import User
 
 
 @override_settings(

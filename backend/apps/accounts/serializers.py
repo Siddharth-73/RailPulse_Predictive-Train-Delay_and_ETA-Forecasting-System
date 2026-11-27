@@ -2,8 +2,6 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import User
-
 
 class EmailSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)

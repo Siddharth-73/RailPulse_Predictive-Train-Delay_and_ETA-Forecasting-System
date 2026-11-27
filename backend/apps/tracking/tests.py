@@ -3,7 +3,7 @@ from datetime import date
 from django.test import TestCase
 
 from apps.tracking.services import _upsert_railway_records_from_railradar
-from apps.trains.models import Route, Station, Train, TrainSchedule
+from apps.trains.models import Route, Station, TrainSchedule
 
 
 class RailRadarAutoImportTests(TestCase):
